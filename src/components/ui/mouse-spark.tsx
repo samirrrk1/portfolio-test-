@@ -140,15 +140,34 @@ export const MouseSpark: React.FC<MouseSparkProps> = ({
     let lastMoveY = -999;
     let cssWidth = 0;
     let cssHeight = 0;
+    let dpr = 1;
 
     const syncSize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      cssWidth = width ?? window.innerWidth;
-      cssHeight = height ?? window.innerHeight;
-      canvas.width = Math.round(cssWidth * dpr);
-      canvas.height = Math.round(cssHeight * dpr);
-      canvas.style.width = `${cssWidth}px`;
-      canvas.style.height = `${cssHeight}px`;
+      const nextDpr = Math.min(window.devicePixelRatio || 1, 2);
+      const nextW = Math.max(1, Math.round(width ?? window.innerWidth));
+      const nextH = Math.max(1, Math.round(height ?? window.innerHeight));
+      const targetW = Math.round(nextW * nextDpr);
+      const targetH = Math.round(nextH * nextDpr);
+
+      if (
+        nextW === cssWidth &&
+        nextH === cssHeight &&
+        nextDpr === dpr &&
+        canvas.width === targetW &&
+        canvas.height === targetH
+      ) {
+        return;
+      }
+
+      dpr = nextDpr;
+      cssWidth = nextW;
+      cssHeight = nextH;
+      canvas.width = targetW;
+      canvas.height = targetH;
+      if (!overlay) {
+        canvas.style.width = `${cssWidth}px`;
+        canvas.style.height = `${cssHeight}px`;
+      }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
 
@@ -196,13 +215,20 @@ export const MouseSpark: React.FC<MouseSparkProps> = ({
       }
     };
 
+    const clearAll = () => {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+
     const animate = (now: number) => {
       if (disposed) return;
 
+      syncSize();
       const dt = lastTime ? Math.min(0.05, (now - lastTime) / 1000) : 1 / 60;
       lastTime = now;
 
-      ctx.clearRect(0, 0, cssWidth, cssHeight);
+      clearAll();
 
       const drag = Math.exp(-2.8 * dt);
 
@@ -238,7 +264,7 @@ export const MouseSpark: React.FC<MouseSparkProps> = ({
       } else {
         rafId = 0;
         lastTime = 0;
-        ctx.clearRect(0, 0, cssWidth, cssHeight);
+        clearAll();
       }
     };
 
@@ -281,6 +307,7 @@ export const MouseSpark: React.FC<MouseSparkProps> = ({
 
     const handleResize = () => {
       syncSize();
+      clearAll();
     };
 
     syncSize();
@@ -293,6 +320,8 @@ export const MouseSpark: React.FC<MouseSparkProps> = ({
       passive: true,
     });
     window.addEventListener("resize", handleResize, { passive: true });
+    document.addEventListener("fullscreenchange", handleResize);
+    window.visualViewport?.addEventListener("resize", handleResize, { passive: true });
 
     return () => {
       disposed = true;
@@ -300,6 +329,8 @@ export const MouseSpark: React.FC<MouseSparkProps> = ({
       target.removeEventListener("pointermove", handlePointerMove as EventListener);
       target.removeEventListener("pointerdown", handlePointerDown as EventListener);
       window.removeEventListener("resize", handleResize);
+      document.removeEventListener("fullscreenchange", handleResize);
+      window.visualViewport?.removeEventListener("resize", handleResize);
     };
   }, [width, height, theme, overlay, maxPetals]);
 
@@ -310,7 +341,7 @@ export const MouseSpark: React.FC<MouseSparkProps> = ({
       aria-hidden="true"
       className={
         overlay
-          ? `pointer-events-none fixed inset-0 z-[45] block ${className}`
+          ? `pointer-events-none fixed inset-0 z-[45] block h-full w-full ${className}`
           : `block ${className}`
       }
     />

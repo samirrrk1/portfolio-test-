@@ -121,7 +121,7 @@ export function WorkShowcase({ projects, onSelectProject }: WorkShowcaseProps) {
       aria-labelledby="work-heading"
       className="bg-[#FAF5EC]"
     >
-      <div className="mx-auto max-w-[1320px] px-5 sm:px-8 lg:px-10 py-20 lg:py-28">
+      <div className="mx-auto max-w-[1320px] px-5 sm:px-8 lg:px-10 py-20 md:max-lg:py-14 lg:py-28">
         {/* Section Heading */}
         <div
           data-reveal
@@ -158,7 +158,7 @@ export function WorkShowcase({ projects, onSelectProject }: WorkShowcaseProps) {
           <div
             role="group"
             aria-label="Filter projects by engineering area"
-            className="flex flex-wrap items-center gap-1 rounded-lg bg-[#F1E7D8] p-1 border border-[var(--line)]"
+            className="flex flex-wrap items-center gap-1 rounded-lg bg-[#F1E7D8] p-1 border border-[var(--line)] md:max-lg:w-fit"
           >
             {CATEGORIES.map((category) => {
               const active = activeCategory === category;
@@ -295,12 +295,12 @@ export function WorkShowcase({ projects, onSelectProject }: WorkShowcaseProps) {
         ) : viewMode === 'accordion' && activeProject ? (
           /* Interactive Image Accordion Split Showcase */
           <div className="mt-10 flex flex-col gap-8 lg:flex-row lg:items-center lg:gap-12">
-            {/* Left Side: Editorial Spotlight Column */}
+            {/* Left Side: Editorial Spotlight Column (compact 2-col header on tablet only so accordion sits cleanly in view) */}
             <div
               data-testid="accordion-spotlight"
-              className="w-full lg:w-[34%] flex flex-col justify-between gap-6 lg:min-h-[472px] py-2"
+              className="w-full lg:w-[34%] flex flex-col justify-between gap-6 md:max-lg:grid md:max-lg:grid-cols-12 md:max-lg:items-end md:max-lg:gap-6 lg:min-h-[472px] py-2"
             >
-              <div key={activeProject.id} className="panel-settle">
+              <div key={activeProject.id} className="panel-settle md:max-lg:col-span-7">
                 <div className="flex flex-wrap items-center gap-2 text-xs text-[#7A555A]">
                   <span className="font-mono tabular-nums font-medium text-[var(--accent)]">
                     {activeProject.index}
@@ -311,19 +311,19 @@ export function WorkShowcase({ projects, onSelectProject }: WorkShowcaseProps) {
                   <span className="font-mono tabular-nums">{activeProject.year}</span>
                 </div>
 
-                <h3 className="mt-4 font-serif text-4xl sm:text-[2.75rem] font-semibold tracking-[-0.02em] text-[#2C0A11] leading-[1.04] text-balance">
+                <h3 className="mt-4 md:max-lg:mt-2 font-serif text-4xl sm:text-[2.75rem] md:max-lg:text-[2.25rem] font-semibold tracking-[-0.02em] text-[#2C0A11] leading-[1.04] text-balance">
                   {activeProject.title}
                 </h3>
 
-                <p className="mt-4 text-sm sm:text-base leading-relaxed text-[#623C42] max-w-md">
+                <p className="mt-4 md:max-lg:mt-2 text-sm sm:text-base md:max-lg:text-sm leading-relaxed text-[#623C42] max-w-md">
                   {activeProject.tagline}
                 </p>
 
                 {/* Metrics Strip */}
-                <div className="mt-7 grid grid-cols-3 gap-4 border-t border-b border-[var(--line)] py-4">
+                <div className="mt-7 md:max-lg:mt-4 grid grid-cols-3 gap-4 border-t border-b border-[var(--line)] py-4 md:max-lg:py-3">
                   {activeProject.metrics.map((metric) => (
                     <div key={metric.label} className="min-w-0">
-                      <p className="font-serif lining-nums text-2xl font-semibold tabular-nums text-[#2C0A11]">
+                      <p className="font-serif lining-nums text-2xl md:max-lg:text-xl font-semibold tabular-nums text-[#2C0A11]">
                         {metric.value}
                       </p>
                       <p className="mt-1 text-[11px] leading-snug text-[#7A555A]">
@@ -333,7 +333,7 @@ export function WorkShowcase({ projects, onSelectProject }: WorkShowcaseProps) {
                   ))}
                 </div>
 
-                <p className="mt-5 font-mono text-xs text-[#4A121C]">
+                <p className="mt-5 md:max-lg:mt-3 font-mono text-xs text-[#4A121C]">
                   {activeProject.stack.join(' · ')}
                 </p>
 
@@ -344,7 +344,7 @@ export function WorkShowcase({ projects, onSelectProject }: WorkShowcaseProps) {
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-3 pt-2">
+              <div className="flex flex-wrap items-center gap-3 pt-2 md:max-lg:col-span-5 md:max-lg:justify-end md:max-lg:pt-0 md:max-lg:pb-1">
                 <button
                   type="button"
                   onClick={() => onSelectProject(activeProject)}
@@ -355,7 +355,7 @@ export function WorkShowcase({ projects, onSelectProject }: WorkShowcaseProps) {
                 </button>
 
                 {filtered.length > 1 && (
-                  <div className="inline-flex items-center gap-1.5 ml-auto lg:ml-2">
+                  <div className="inline-flex items-center gap-1.5 ml-auto md:max-lg:ml-0 lg:ml-2">
                     <button
                       type="button"
                       aria-label="Previous project"

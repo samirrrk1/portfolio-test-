@@ -296,7 +296,7 @@ export function MotionLab({
       aria-labelledby="lab-heading"
       className="bg-[#4A121C] text-[#FAF5EC] border-t border-b border-[#320B12]"
     >
-      <div className="mx-auto max-w-[1320px] px-5 sm:px-8 lg:px-10 py-20 lg:py-24">
+      <div className="mx-auto max-w-[1320px] px-5 sm:px-8 lg:px-10 py-20 md:max-lg:py-14 lg:py-24">
         <div
           data-reveal
           className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between"
@@ -319,12 +319,12 @@ export function MotionLab({
           </div>
 
           {/* Maroon Shade Switcher (strictly maroon/cream/beige family) */}
-          <div className="flex flex-col gap-2 shrink-0">
+          <div className="flex flex-col gap-2 shrink-0 md:max-lg:self-start md:max-lg:w-fit">
             <span className="text-xs text-[#E5D4BE]">Maroon tone</span>
             <div
               role="group"
               aria-label="Maroon accent tone"
-              className="inline-flex items-center gap-1 rounded-lg border border-[var(--line-on-maroon)] bg-[#320B12] p-1"
+              className="inline-flex items-center gap-1 rounded-lg border border-[var(--line-on-maroon)] bg-[#320B12] p-1 md:max-lg:w-fit"
             >
               {ACCENT_ORDER.map((id) => {
                 const palette = ACCENT_PALETTES[id];
@@ -402,7 +402,7 @@ export function MotionLab({
               <div className="space-y-5">
                 <div>
                   <p className="text-xs text-[#E5D4BE]">Endpoints (local simulation)</p>
-                  <div className="mt-3 space-y-2">
+                  <div className="mt-3 space-y-2 md:max-lg:grid md:max-lg:grid-cols-2 md:max-lg:gap-2.5 md:max-lg:space-y-0">
                     {API_ENDPOINTS.map((ep) => {
                       const active = ep.id === selectedEndpointId;
                       return (

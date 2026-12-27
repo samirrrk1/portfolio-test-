@@ -21,8 +21,8 @@ export function CapabilitiesAndProof() {
         aria-labelledby="capabilities-heading"
         className="bg-[#F1E7D8] border-b border-[var(--line)]"
       >
-        <div className="mx-auto max-w-[1320px] px-5 sm:px-8 lg:px-10 py-20 lg:py-28">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12">
+        <div className="mx-auto max-w-[1320px] px-5 sm:px-8 lg:px-10 py-20 md:max-lg:py-14 lg:py-28">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 md:max-lg:gap-8 lg:gap-12">
             <div data-reveal className="lg:col-span-4">
               <p className="text-xs tracking-wide text-[#7A555A]">03. Technical Stack</p>
               <h2
@@ -118,8 +118,8 @@ export function CapabilitiesAndProof() {
         aria-labelledby="experience-heading"
         className="bg-[#FAF5EC]"
       >
-        <div className="mx-auto max-w-[1320px] px-5 sm:px-8 lg:px-10 py-20 lg:py-28">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12">
+        <div className="mx-auto max-w-[1320px] px-5 sm:px-8 lg:px-10 py-20 md:max-lg:py-14 lg:py-28">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 md:max-lg:gap-8">
             {/* Career & Open Source Table */}
             <div data-reveal className="lg:col-span-7">
               <p className="text-xs tracking-wide text-[#7A555A]">04. Experience &amp; Open Source</p>

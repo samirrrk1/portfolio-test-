@@ -156,18 +156,21 @@ export function HeroVideoBackdrop({
   scrollCueRef,
   heroContentRef,
 }: HeroVideoBackdropProps) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
   const frameCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const petalCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const frameWrapRef = useRef<HTMLDivElement | null>(null);
   const fallbackVideoRef = useRef<HTMLVideoElement | null>(null);
 
   useEffect(() => {
+    const container = containerRef.current;
     const frameCanvas = frameCanvasRef.current;
     const petalCanvas = petalCanvasRef.current;
     const frameWrap = frameWrapRef.current;
-    if (!frameCanvas || !petalCanvas) return;
+    if (!container || !frameCanvas || !petalCanvas) return;
 
-    const fCtx = frameCanvas.getContext('2d', { alpha: false });
+    // Keep alpha enabled so any transient unpainted pixel falls back to the warm cream-beige container, never solid black
+    const fCtx = frameCanvas.getContext('2d');
     const pCtx = petalCanvas.getContext('2d');
     if (!fCtx || !pCtx) return;
 
@@ -177,28 +180,48 @@ export function HeroVideoBackdrop({
 
     let cw = 1;
     let ch = 1;
+    let dpr = 1;
     let cachedCover: CoverRect = { x: 0, y: 0, w: 1, h: 1 };
     let natW = 1280;
     let natH = 720;
 
     const updateCoverCache = () => {
-      cachedCover = computeCoverRect(natW, natH, cw, ch, 0.28, 0.48);
+      // Frame the lush sakura branch and drifting blossoms evenly on narrow portrait phones, tablets, and wide desktops
+      const focusX = cw < 640 ? 0.42 : cw < 1024 ? 0.36 : 0.28;
+      const focusY = cw < 1024 ? 0.42 : 0.48;
+      cachedCover = computeCoverRect(natW, natH, cw, ch, focusX, focusY);
     };
 
-    const resize = () => {
-      const parent = frameCanvas.parentElement;
-      if (!parent) return;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      cw = Math.max(1, parent.clientWidth);
-      ch = Math.max(1, parent.clientHeight);
-      frameCanvas.width = Math.round(cw * dpr);
-      frameCanvas.height = Math.round(ch * dpr);
-      fCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const resize = (): boolean => {
+      const rect = container.getBoundingClientRect();
+      const nextCw = Math.max(1, Math.round(rect.width || container.clientWidth));
+      const nextCh = Math.max(1, Math.round(rect.height || container.clientHeight));
+      const nextDpr = Math.min(window.devicePixelRatio || 1, 2);
+      const targetW = Math.round(nextCw * nextDpr);
+      const targetH = Math.round(nextCh * nextDpr);
 
-      petalCanvas.width = Math.round(cw * dpr);
-      petalCanvas.height = Math.round(ch * dpr);
+      const changed =
+        nextCw !== cw ||
+        nextCh !== ch ||
+        nextDpr !== dpr ||
+        frameCanvas.width !== targetW ||
+        frameCanvas.height !== targetH ||
+        petalCanvas.width !== targetW ||
+        petalCanvas.height !== targetH;
+
+      if (!changed) return false;
+
+      cw = nextCw;
+      ch = nextCh;
+      dpr = nextDpr;
+      frameCanvas.width = targetW;
+      frameCanvas.height = targetH;
+      petalCanvas.width = targetW;
+      petalCanvas.height = targetH;
+      fCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
       pCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
       updateCoverCache();
+      return true;
     };
 
     const frames: (FrameSource | null)[] = new Array(FRAME_COUNT).fill(null);
@@ -241,8 +264,11 @@ export function HeroVideoBackdrop({
       lastDrawnFrameProgress = p;
 
       const video = fallbackVideoRef.current;
+      // Clear & fill full raw pixel backing store so DPR/fullscreen changes never expose unpainted bands
+      fCtx.setTransform(1, 0, 0, 1, 0, 0);
       fCtx.fillStyle = '#E8DCCB';
-      fCtx.fillRect(0, 0, cw, ch);
+      fCtx.fillRect(0, 0, frameCanvas.width, frameCanvas.height);
+      fCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
       if (anyFrameFailed && video && video.readyState >= 2) {
         const r = computeCoverRect(
@@ -291,7 +317,10 @@ export function HeroVideoBackdrop({
     };
 
     const drawPetals = (p: number, tSec: number, gust: number) => {
-      pCtx.clearRect(0, 0, cw, ch);
+      // Always wipe the raw pixel backing store before applying DPR transform so trails never smear outside cw/ch
+      pCtx.setTransform(1, 0, 0, 1, 0, 0);
+      pCtx.clearRect(0, 0, petalCanvas.width, petalCanvas.height);
+      pCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
       if (reducedMotion) return;
 
       // 1. Always-alive drifting petals coupled smoothly to scroll wind velocity
@@ -344,18 +373,19 @@ export function HeroVideoBackdrop({
 
       if (pChanged) {
         lastHudProgress = p;
+        const isDesktop = window.innerWidth >= 1024;
         if (frameWrap && !reducedMotion) {
-          const scale = 1.015 + p * 0.085;
-          const shiftX = -p * 2.4;
-          const shiftY = p * 1.1;
+          const scale = isDesktop ? 1.04 + p * 0.08 : 1.02 + p * 0.055;
+          const shiftX = isDesktop ? -p * 1.4 : -p * 1.1;
+          const shiftY = isDesktop ? p * 0.8 : p * 0.55;
           frameWrap.style.transform = `translate3d(${shiftX}%, ${shiftY}%, 0) scale(${scale})`;
         }
 
-        // Gentle seamless lift as the hero hands off to the maroon marquee band
+        // Gentle seamless lift as the sticky hero hands off to the maroon marquee band on all screen sizes
         if (heroContentRef?.current && !reducedMotion) {
           const exitT = Math.max(0, Math.min(1, (p - 0.65) / 0.35));
           const easedExit = exitT * exitT * (3 - 2 * exitT);
-          heroContentRef.current.style.transform = `translate3d(0, ${-easedExit * 24}px, 0)`;
+          heroContentRef.current.style.transform = `translate3d(0, ${-easedExit * (isDesktop ? 24 : 18)}px, 0)`;
           heroContentRef.current.style.opacity = String(1 - easedExit * 0.28);
         }
 
@@ -391,7 +421,12 @@ export function HeroVideoBackdrop({
         const rect = runway.getBoundingClientRect();
         targetProgress = reducedMotion
           ? 0
-          : computeHeroScrollProgress(rect.top, rect.height, window.innerHeight, 64);
+          : computeHeroScrollProgress(
+              rect.top,
+              rect.height,
+              window.innerHeight,
+              64,
+            );
       }
 
       const scrollable = document.documentElement.scrollHeight - window.innerHeight;
@@ -425,8 +460,9 @@ export function HeroVideoBackdrop({
       const clampedGust = Math.min(1.4, windVelocity);
 
       if (heroVisible) {
+        const resized = resize();
         ambientClock += dt * (1 + clampedGust * 1.15);
-        drawFrame(smoothProgress);
+        drawFrame(smoothProgress, resized);
         drawPetals(smoothProgress, ambientClock, clampedGust);
       }
 
@@ -457,13 +493,27 @@ export function HeroVideoBackdrop({
       ensureLoop();
     };
 
+    let resizeTimerA = 0;
+    let resizeTimerB = 0;
+
     const onResize = () => {
-      resize();
+      const resized = resize();
       updateTargetsFromScroll();
+      if (resized) {
+        lastDrawnFrameProgress = -1;
+      }
       drawFrame(smoothProgress, true);
       drawPetals(smoothProgress, ambientClock, 0);
       applyTransformsAndHud(smoothProgress, smoothGlobal, true);
       ensureLoop();
+    };
+
+    const onFullscreenChange = () => {
+      onResize();
+      window.clearTimeout(resizeTimerA);
+      window.clearTimeout(resizeTimerB);
+      resizeTimerA = window.setTimeout(onResize, 120);
+      resizeTimerB = window.setTimeout(onResize, 320);
     };
 
     const registerFrame = (idx: number, source: FrameSource, w: number, h: number) => {
@@ -548,11 +598,11 @@ export function HeroVideoBackdrop({
 
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onResize, { passive: true });
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    window.visualViewport?.addEventListener('resize', onResize, { passive: true });
 
     const ro = new ResizeObserver(onResize);
-    if (frameCanvas.parentElement) {
-      ro.observe(frameCanvas.parentElement);
-    }
+    ro.observe(container);
 
     drawFrame(smoothProgress, true);
     drawPetals(smoothProgress, ambientClock, 0);
@@ -562,10 +612,14 @@ export function HeroVideoBackdrop({
     return () => {
       disposed = true;
       if (rafId) cancelAnimationFrame(rafId);
+      window.clearTimeout(resizeTimerA);
+      window.clearTimeout(resizeTimerB);
       observer.disconnect();
       ro.disconnect();
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onResize);
+      document.removeEventListener('fullscreenchange', onFullscreenChange);
+      window.visualViewport?.removeEventListener('resize', onResize);
       for (let i = 0; i < frames.length; i++) {
         const f = frames[i];
         if (f && 'close' in f) {
@@ -577,6 +631,7 @@ export function HeroVideoBackdrop({
 
   return (
     <div
+      ref={containerRef}
       aria-hidden="true"
       className="pointer-events-none absolute inset-0 overflow-hidden bg-[#E8DCCB]"
     >
@@ -593,20 +648,23 @@ export function HeroVideoBackdrop({
       {/* Rich, vivid 60fps scroll-scrubbed sakura frame canvas */}
       <div
         ref={frameWrapRef}
-        className="absolute inset-0 will-change-transform origin-left"
-        style={{ transform: 'translate3d(0, 0, 0) scale(1.015)' }}
+        className="absolute inset-0 will-change-transform origin-center"
+        style={{ transform: 'translate3d(0, 0, 0) scale(1.02)' }}
       >
         <canvas
           ref={frameCanvasRef}
           data-testid="hero-sakura-canvas"
-          className="h-full w-full brightness-[0.98] contrast-[1.07] saturate-[1.2]"
+          className="block h-full w-full brightness-[0.98] contrast-[1.07] saturate-[1.2]"
         />
       </div>
 
-      {/* Light feathered cream scrim strictly behind left copy — center & right blossoms stay vivid and clear */}
-      <div className="absolute inset-0 bg-[#FAF5EC]/20 lg:bg-transparent" />
+      {/* Gentle feathered cream scrims so typography stays crisp over the live sakura blossoms on every viewport */}
+      <div className="absolute inset-0 bg-[#FAF5EC]/36 sm:bg-[#FAF5EC]/24 lg:bg-transparent" />
+      {/* Tablet-only left reading veil so text remains effortlessly legible over blossoms without changing mobile or desktop */}
+      <div className="hidden md:block lg:hidden absolute inset-0 bg-gradient-to-r from-[#FAF5EC]/78 via-[#FAF5EC]/48 to-[#FAF5EC]/10" />
+      <div className="hidden md:block lg:hidden absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t from-[#FAF5EC]/88 via-[#F1E7D8]/52 to-transparent" />
       <div className="absolute inset-y-0 left-0 w-full lg:w-[62%] bg-gradient-to-r from-[#FAF5EC]/62 via-[#FAF5EC]/26 to-transparent" />
-      <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#FAF5EC]/82 via-[#F1E7D8]/32 to-transparent" />
+      <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#FAF5EC]/85 via-[#F1E7D8]/35 to-transparent" />
 
       {/* Vivid ambient + scroll-burst sakura petal overlay */}
       <canvas
