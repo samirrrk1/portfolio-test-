@@ -1,0 +1,159 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-serif: "Cormorant Garamond", ui-serif, Georgia, serif;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  --canvas: #faf5ec;
+  --surface: #f1e7d8;
+  --surface-deep: #e6d6bf;
+  --maroon: #4a121c;
+  --maroon-deep: #320b12;
+  --maroon-ink: #2c0a11;
+  --ink-secondary: #623c42;
+  --ink-muted: #7a555a;
+  --on-maroon: #faf5ec;
+  --on-maroon-muted: #e5d4be;
+  --line: rgba(74, 18, 28, 0.14);
+  --line-strong: rgba(74, 18, 28, 0.28);
+  --line-on-maroon: rgba(250, 245, 236, 0.18);
+  --line-on-maroon-strong: rgba(250, 245, 236, 0.34);
+  --accent: #6d1a29;
+  --accent-hover: #52111d;
+  --accent-ink: #faf5ec;
+  --accent-soft: rgba(109, 26, 41, 0.09);
+}
+
+html {
+  background-color: var(--canvas);
+  color: var(--maroon-ink);
+  font-family: var(--font-sans);
+  overflow-x: clip;
+}
+
+body {
+  background-color: var(--canvas);
+  color: var(--maroon-ink);
+  overflow-x: clip;
+  min-height: 100vh;
+}
+
+/* Custom maroon focus ring for WCAG keyboard accessibility */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+
+/* Subtle horizontal marquee ribbon */
+@keyframes marquee-scroll {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.marquee-track {
+  display: flex;
+  width: max-content;
+  animation: marquee-scroll 36s linear infinite;
+  will-change: transform;
+}
+
+.marquee-wrapper:hover .marquee-track {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marquee-track {
+    animation: none;
+  }
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+/* Native dialog styling in deep maroon veil + cream monograph surface */
+dialog.monograph-dialog::backdrop {
+  background: rgba(44, 10, 17, 0.68);
+}
+
+dialog.monograph-dialog {
+  max-width: min(1140px, 94vw);
+  max-height: 92vh;
+  width: 100%;
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  background: var(--canvas);
+  color: var(--maroon-ink);
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 28px 80px rgba(44, 10, 17, 0.28);
+}
+
+/* Smooth subtle settle for tab panels & accordions (zero invisible flash) */
+@keyframes panel-settle {
+  from {
+    opacity: 0.92;
+    transform: translate3d(0, 5px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.panel-settle {
+  animation: panel-settle 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Flush section anchor stops below the 64px sticky header */
+section[id] {
+  scroll-margin-top: 4rem;
+}
+
+/* Silky GPU-only scroll reveal transitions */
+[data-reveal] {
+  opacity: 0;
+  transform: translate3d(0, 22px, 0);
+  transition:
+    opacity 720ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 760ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
+}
+
+[data-reveal='fade'] {
+  transform: none;
+}
+
+[data-reveal].is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  will-change: auto;
+}
+
+[data-reveal-delay='1'] {
+  transition-delay: 80ms;
+}
+
+[data-reveal-delay='2'] {
+  transition-delay: 160ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-reveal] {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
