@@ -42,7 +42,7 @@ export function CommandPalette({
         id: 'nav-projects',
         label: 'Jump to Projects',
         group: 'Navigation',
-        keywords: 'work portfolio showcase accordion bento index',
+        keywords: 'work portfolio showcase carousel cylinder 3d bento index',
         onSelect: () => onNavigateSection('work'),
       },
       {

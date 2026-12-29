@@ -2,13 +2,13 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
-  Columns3,
   LayoutGrid,
   List,
+  Orbit,
   Search,
   X,
 } from 'lucide-react';
-import { useState, type MouseEvent } from 'react';
+import { useMemo, useState, type MouseEvent } from 'react';
 import { useScrollReveal } from '../hooks/useScrollReveal';
 import {
   filterProjects,
@@ -17,9 +17,9 @@ import {
   type ProjectCategory,
 } from '../utils/portfolioLogic';
 import {
-  InteractiveImageAccordion,
-  type AccordionItemData,
-} from './ui/interactive-image-accordion';
+  CylinderCarousel,
+  type CylinderItem,
+} from './ui/3d-cylinder-carousel';
 
 interface WorkShowcaseProps {
   projects: PortfolioProject[];
@@ -73,28 +73,31 @@ function ProjectImage({
 export function WorkShowcase({ projects, onSelectProject }: WorkShowcaseProps) {
   const sectionRef = useScrollReveal<HTMLElement>();
   const [activeCategory, setActiveCategory] = useState<ProjectCategory>('All');
-  const [viewMode, setViewMode] = useState<'accordion' | 'bento' | 'index'>('accordion');
+  const [viewMode, setViewMode] = useState<'cylinder' | 'bento' | 'index'>('cylinder');
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeAccordionIndex, setActiveAccordionIndex] = useState(0);
+  const [activeCarouselIndex, setActiveCarouselIndex] = useState(0);
   const [hoveredProject, setHoveredProject] = useState<PortfolioProject | null>(null);
   const [cursorPos, setCursorPos] = useState({ x: 0, y: 0 });
 
-  const filtered = filterProjects(projects, activeCategory, searchQuery);
-  const safeAccordionIndex =
-    filtered.length === 0 ? 0 : Math.min(activeAccordionIndex, filtered.length - 1);
-  const activeProject = filtered[safeAccordionIndex] ?? null;
+  const filtered = useMemo(
+    () => filterProjects(projects, activeCategory, searchQuery),
+    [projects, activeCategory, searchQuery],
+  );
+  const safeCarouselIndex =
+    filtered.length === 0 ? 0 : Math.min(activeCarouselIndex, filtered.length - 1);
+  const activeProject = filtered[safeCarouselIndex] ?? null;
 
-  const accordionItems: AccordionItemData[] = filtered.map((project) => ({
-    id: project.id,
-    index: project.index,
-    title: project.title,
-    category: project.category,
-    year: project.year,
-    tagline: project.tagline,
-    imageUrl: project.image,
-    imageAlt: project.imageAlt,
-    fallbackTone: project.fallbackTone,
-  }));
+  const cylinderItems: CylinderItem[] = useMemo(
+    () =>
+      filtered.map((project) => ({
+        src: project.image,
+        alt: project.imageAlt,
+        title: project.title,
+        caption: `${project.category}, ${project.year}`,
+        fallbackTone: project.fallbackTone,
+      })),
+    [filtered],
+  );
 
   const handleIndexMouseMove = (event: MouseEvent<HTMLDivElement>) => {
     setCursorPos({ x: event.clientX, y: event.clientY });
@@ -103,12 +106,12 @@ export function WorkShowcase({ projects, onSelectProject }: WorkShowcaseProps) {
   const resetFilters = () => {
     setActiveCategory('All');
     setSearchQuery('');
-    setActiveAccordionIndex(0);
+    setActiveCarouselIndex(0);
   };
 
-  const stepAccordion = (delta: number) => {
+  const stepCarousel = (delta: number) => {
     if (filtered.length <= 1) return;
-    setActiveAccordionIndex((current) => {
+    setActiveCarouselIndex((current) => {
       const clamped = Math.min(current, filtered.length - 1);
       return (clamped + delta + filtered.length) % filtered.length;
     });
@@ -169,7 +172,7 @@ export function WorkShowcase({ projects, onSelectProject }: WorkShowcaseProps) {
                   aria-pressed={active}
                   onClick={() => {
                     setActiveCategory(category);
-                    setActiveAccordionIndex(0);
+                    setActiveCarouselIndex(0);
                   }}
                   className={`rounded-md px-3.5 py-2 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     active
@@ -199,7 +202,7 @@ export function WorkShowcase({ projects, onSelectProject }: WorkShowcaseProps) {
                 value={searchQuery}
                 onChange={(e) => {
                   setSearchQuery(e.target.value);
-                  setActiveAccordionIndex(0);
+                  setActiveCarouselIndex(0);
                 }}
                 placeholder="Search Go, Postgres, React..."
                 className="w-full sm:w-56 rounded-lg border border-[var(--line-strong)] bg-[#FAF5EC] pl-9 pr-8 py-2 text-xs text-[#2C0A11] placeholder:text-[#7A555A]/80 focus:border-[var(--accent)] focus:outline-none"
@@ -210,7 +213,7 @@ export function WorkShowcase({ projects, onSelectProject }: WorkShowcaseProps) {
                   aria-label="Clear search"
                   onClick={() => {
                     setSearchQuery('');
-                    setActiveAccordionIndex(0);
+                    setActiveCarouselIndex(0);
                   }}
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#7A555A] hover:text-[#2C0A11] cursor-pointer"
                 >
@@ -219,7 +222,7 @@ export function WorkShowcase({ projects, onSelectProject }: WorkShowcaseProps) {
               )}
             </div>
 
-            {/* Accordion / Bento / Index Switch */}
+            {/* Carousel / Bento / Index Switch */}
             <div
               role="group"
               aria-label="Layout view"
@@ -227,19 +230,19 @@ export function WorkShowcase({ projects, onSelectProject }: WorkShowcaseProps) {
             >
               <button
                 type="button"
-                aria-pressed={viewMode === 'accordion'}
+                aria-pressed={viewMode === 'cylinder'}
                 onClick={() => {
-                  setViewMode('accordion');
+                  setViewMode('cylinder');
                   setHoveredProject(null);
                 }}
                 className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  viewMode === 'accordion'
+                  viewMode === 'cylinder'
                     ? 'bg-[#4A121C] text-[#FAF5EC]'
                     : 'text-[#623C42] hover:text-[#2C0A11]'
                 }`}
               >
-                <Columns3 className="h-3.5 w-3.5" aria-hidden="true" />
-                Accordion
+                <Orbit className="h-3.5 w-3.5" aria-hidden="true" />
+                3D Carousel
               </button>
               <button
                 type="button"
@@ -292,12 +295,12 @@ export function WorkShowcase({ projects, onSelectProject }: WorkShowcaseProps) {
               Reset Filters
             </button>
           </div>
-        ) : viewMode === 'accordion' && activeProject ? (
-          /* Interactive Image Accordion Split Showcase */
+        ) : viewMode === 'cylinder' && activeProject ? (
+          /* Interactive 3D Cylinder Carousel Split Showcase */
           <div className="mt-10 flex flex-col gap-8 lg:flex-row lg:items-center lg:gap-12">
-            {/* Left Side: Editorial Spotlight Column (compact 2-col header on tablet only so accordion sits cleanly in view) */}
+            {/* Left Side: Editorial Spotlight Column */}
             <div
-              data-testid="accordion-spotlight"
+              data-testid="carousel-spotlight"
               className="w-full lg:w-[34%] flex flex-col justify-between gap-6 md:max-lg:grid md:max-lg:grid-cols-12 md:max-lg:items-end md:max-lg:gap-6 lg:min-h-[472px] py-2"
             >
               <div key={activeProject.id} className="panel-settle md:max-lg:col-span-7">
@@ -359,7 +362,7 @@ export function WorkShowcase({ projects, onSelectProject }: WorkShowcaseProps) {
                     <button
                       type="button"
                       aria-label="Previous project"
-                      onClick={() => stepAccordion(-1)}
+                      onClick={() => stepCarousel(-1)}
                       className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-[var(--line-strong)] bg-[#F1E7D8] text-[#2C0A11] hover:bg-[#E6D6BF] transition-colors cursor-pointer"
                     >
                       <ArrowLeft className="h-4 w-4" aria-hidden="true" />
@@ -367,7 +370,7 @@ export function WorkShowcase({ projects, onSelectProject }: WorkShowcaseProps) {
                     <button
                       type="button"
                       aria-label="Next project"
-                      onClick={() => stepAccordion(1)}
+                      onClick={() => stepCarousel(1)}
                       className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-[var(--line-strong)] bg-[#F1E7D8] text-[#2C0A11] hover:bg-[#E6D6BF] transition-colors cursor-pointer"
                     >
                       <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -377,26 +380,30 @@ export function WorkShowcase({ projects, onSelectProject }: WorkShowcaseProps) {
               </div>
             </div>
 
-            {/* Right Side: Frosted Glass Interactive Image Accordion */}
+            {/* Right Side: Frosted Glass 3D Cylinder Carousel Stage */}
             <div className="relative w-full lg:w-[66%] min-w-0">
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute -inset-4 rounded-3xl bg-[radial-gradient(ellipse_70%_75%_at_50%_50%,rgba(109,26,41,0.12),rgba(230,214,191,0.22)_58%,transparent_80%)]"
               />
-              <div className="relative rounded-3xl border border-[#4A121C]/12 bg-[#FAF5EC]/42 p-2.5 sm:p-3 shadow-[inset_0_1px_0_rgba(250,245,236,0.9),0_18px_44px_rgba(74,18,28,0.08)]">
-                <InteractiveImageAccordion
-                  items={accordionItems}
-                  activeIndex={safeAccordionIndex}
-                  onActiveIndexChange={setActiveAccordionIndex}
-                  onSelectItem={(_, index) => {
+              <div className="relative overflow-hidden rounded-3xl border border-[#4A121C]/12 bg-[#FAF5EC]/42 shadow-[inset_0_1px_0_rgba(250,245,236,0.9),0_18px_44px_rgba(74,18,28,0.08)]">
+                <CylinderCarousel
+                  items={cylinderItems}
+                  activeIndex={safeCarouselIndex}
+                  onChange={setActiveCarouselIndex}
+                  onSelect={(index) => {
                     const target = filtered[index];
                     if (target) onSelectProject(target);
                   }}
+                  size={1.08}
+                  aspect={0.78}
+                  gap={22}
+                  interval={4.5}
+                  tilt={-6}
+                  showCaption={false}
+                  className="h-[350px] sm:h-[400px] md:max-lg:h-[380px] lg:h-[480px] w-full"
                 />
               </div>
-              <p className="relative mt-3 text-right text-[11px] text-[#7A555A] hidden md:block">
-                Hover or focus a panel to preview · Click active panel for full architecture specs
-              </p>
             </div>
           </div>
         ) : viewMode === 'bento' ? (
