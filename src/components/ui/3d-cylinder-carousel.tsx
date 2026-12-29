@@ -21,8 +21,10 @@ export type CylinderCarouselProps = {
   aspect?: number;
   /** Space between cards around the cylinder, in pixels. */
   gap?: number;
-  /** Seconds between automatic turns to the next card; 0 turns autoplay off. */
+  /** Seconds between automatic step turns; 0 turns step-autoplay off. Ignored when `autoRotateSpeed > 0`. */
   interval?: number;
+  /** Continuous slow rotation speed in degrees per second (e.g. 7.5 = 1 card every 4s). */
+  autoRotateSpeed?: number;
   /** How far the cylinder leans towards you, in degrees. */
   tilt?: number;
   /** Optional controlled active index (mapped to the input `items` array). */
@@ -54,6 +56,7 @@ export function CylinderCarousel({
   aspect = 0.75,
   gap = 28,
   interval = 4,
+  autoRotateSpeed = 0,
   tilt = -6,
   activeIndex,
   showCaption = true,
@@ -84,6 +87,7 @@ export function CylinderCarousel({
   const step = n > 0 ? 360 / n : 360;
   const [box, setBox] = useState({ w: 0, h: 0 });
   const [internalActive, setInternalActive] = useState(0);
+  const [activeFace, setActiveFace] = useState(0);
   const [failedSrcs, setFailedSrcs] = useState<Record<string, boolean>>({});
 
   const onChangeRef = useRef(onChange);
@@ -102,16 +106,16 @@ export function CylinderCarousel({
   const currentReal = clampedControlled ?? (baseCount > 0 ? internalActive % baseCount : 0);
   const activeDrumFaceRef = useRef(currentReal);
 
-  // Card size: a share of the width, capped so the lifted, tilted front card floats with balanced padding.
-  const share = box.w < 640 ? 0.62 : box.w < 1024 ? 0.42 : 0.3;
-  const auto = Math.min(box.w * share * size, box.h * 0.58 * aspect);
-  const cardW = Math.round(width ?? Math.max(152, Math.min(280, auto || 220)));
+  // Card size: proportioned so the front row stays bold while the tilted back arc peeks clearly above it.
+  const share = box.w < 640 ? 0.54 : box.w < 1024 ? 0.36 : 0.26;
+  const auto = Math.min(box.w * share * size, box.h * 0.52 * aspect);
+  const cardW = Math.round(width ?? Math.max(138, Math.min(248, auto || 196)));
   const cardH = Math.round(cardW / aspect);
   // Guard n >= 3 so tan(pi / n) never hits 0 or infinity.
   const radius =
     n >= 3 ? Math.round((cardW + gap) / 2 / Math.tan(Math.PI / n)) : 0;
-  const camera = Math.round(Math.max(radius * 2.35, cardW * 3.2));
-  const lift = n >= 3 ? Math.round(cardW * 0.2) : 0;
+  const camera = Math.round(Math.max(radius * 2.15, cardW * 3.0));
+  const lift = n >= 3 ? Math.round(cardW * 0.18) : 0;
 
   useEffect(() => {
     const el = host.current;
@@ -144,11 +148,14 @@ export function CylinderCarousel({
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const faces = [...drum.children] as HTMLElement[];
     const shades = faces.map((f) => f.querySelector<HTMLElement>('[data-shade]'));
+    const hazes = faces.map((f) => f.querySelector<HTMLElement>('[data-haze]'));
 
     // Seed drum angle to the currently active card when geometry mounts/resizes.
     let angle = -activeDrumFaceRef.current * step;
     let target = angle;
     let velocity = 0;
+    let snapping = false;
+    let driftFactor = autoRotateSpeed > 0 ? 1 : 0;
     let drag: {
       id: number;
       x: number;
@@ -165,23 +172,37 @@ export function CylinderCarousel({
     let running = false;
     let last = 0;
     let timer = 0;
+    let resumeTimer = 0;
     let shownFace = ((Math.round(-angle / step) % n) + n) % n;
     let shownReal = shownFace % baseCount;
     const degPerPx = 180 / (Math.PI * Math.max(radius, 1));
+    const canDrift = !still && autoRotateSpeed > 0;
 
     const draw = () => {
       drum.style.transform = `translateZ(${-radius}px) rotateX(${tilt}deg) rotateY(${angle}deg)`;
       faces.forEach((f, i) => {
         const d = wrap(i * step + angle);
         const facing = Math.cos((d * TAU) / 360);
-        // 1 for the card dead centre, falling to 0 one card away.
+        const isBack = facing < 0;
+        // 1 for the card dead centre front, falling to 0 one card away.
         const front = Math.max(0, 1 - Math.abs(d) / step);
         const ease = front * front * (3 - 2 * front);
-        f.style.transform = `rotateY(${i * step}deg) translateZ(${radius + lift * ease}px) scale(${1 + 0.08 * ease})`;
-        f.style.opacity = facing > -0.05 ? '1' : '0';
+        // Flip back-arc cards horizontally at the edge-on horizon so background photos stay upright & un-mirrored.
+        f.style.transform = `rotateY(${i * step}deg) translateZ(${radius + lift * ease}px) scale(${1 + 0.08 * ease})${isBack ? ' scaleX(-1)' : ''}`;
+        // Continuous visibility all the way round the circle: crisp front row + soft atmospheric rear collage.
+        const opacity = facing >= 0 ? 0.84 + 0.16 * facing : 0.48 + 0.36 * (1 + facing);
+        f.style.opacity = opacity.toFixed(3);
         const s = shades[i];
         if (s) {
-          s.style.opacity = String(Math.min(0.68, (1 - facing) * 0.56 + (1 - ease) * 0.16));
+          s.style.opacity = isBack
+            ? '0.18'
+            : String(Math.min(0.42, (1 - facing) * 0.36 + (1 - ease) * 0.08));
+        }
+        const h = hazes[i];
+        if (h) {
+          h.style.opacity = isBack
+            ? String((0.18 + Math.abs(facing) * 0.24).toFixed(3))
+            : '0';
         }
       });
 
@@ -190,6 +211,7 @@ export function CylinderCarousel({
       const realIdx = faceIdx % baseCount;
       if (faceIdx !== shownFace) {
         shownFace = faceIdx;
+        setActiveFace(faceIdx);
       }
       if (realIdx !== shownReal) {
         shownReal = realIdx;
@@ -202,28 +224,42 @@ export function CylinderCarousel({
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       if (!drag) {
-        if (still) {
-          angle = target;
-          velocity = 0;
-        } else {
-          // Critically damped spring towards the snapped angle: no overshoot, silky settle.
-          const k = 110;
-          const c = 2 * Math.sqrt(k);
-          velocity += (k * (target - angle) - c * velocity) * dt;
-          angle += velocity * dt;
+        if (snapping) {
+          if (still) {
+            angle = target;
+            velocity = 0;
+          } else {
+            // Critically damped spring towards the snapped angle: no overshoot, silky settle.
+            const k = 110;
+            const c = 2 * Math.sqrt(k);
+            velocity += (k * (target - angle) - c * velocity) * dt;
+            angle += velocity * dt;
+          }
+          const settled =
+            Math.abs(target - angle) < 0.02 && Math.abs(velocity) < 0.05;
+          if (settled) {
+            angle = target;
+            velocity = 0;
+            snapping = false;
+            driftFactor = 0;
+            schedule();
+          }
+        } else if (canDrift && visible && !hovered && !focused) {
+          // Gentle continuous rotation with smooth ramp-up when resuming.
+          driftFactor = Math.min(1, driftFactor + dt * 0.9);
+          angle -= autoRotateSpeed * driftFactor * dt;
+          target = angle;
         }
       }
       draw();
-      const settled =
-        !drag && Math.abs(target - angle) < 0.02 && Math.abs(velocity) < 0.05;
-      if (settled) {
-        angle = target;
-        velocity = 0;
-        draw();
-      }
-      if (!visible || settled) {
+      const keepGoing =
+        visible &&
+        (Boolean(drag) ||
+          snapping ||
+          (canDrift && !hovered && !focused));
+      if (!keepGoing) {
         running = false;
-        schedule();
+        if (!snapping) schedule();
         return;
       }
       raf = requestAnimationFrame(tick);
@@ -238,30 +274,44 @@ export function CylinderCarousel({
 
     const go = (to: number) => {
       target = to;
+      snapping = true;
+      driftFactor = 0;
       window.clearTimeout(timer);
+      window.clearTimeout(resumeTimer);
       if (visible) {
         wake();
       } else {
         angle = to;
         velocity = 0;
+        snapping = false;
         draw();
       }
     };
 
     // Expose shortest-path external spin so Previous/Next controls glide smoothly.
     goToIndexRef.current = (targetRealIndex: number) => {
-      const targetFaceSnapped = ((Math.round(-target / step) % n) + n) % n;
-      const curReal = targetFaceSnapped % baseCount;
+      if (targetRealIndex === shownReal && !snapping) return;
+      const baseFace = snapping ? ((Math.round(-target / step) % n) + n) % n : shownFace;
+      const curReal = baseFace % baseCount;
       if (curReal === targetRealIndex) return;
       let deltaIdx = (targetRealIndex - curReal + baseCount) % baseCount;
       if (deltaIdx > baseCount / 2) deltaIdx -= baseCount;
-      const nextAngle = Math.round(target / step) * step - deltaIdx * step;
-      go(nextAngle);
+      const baseAngle = snapping ? Math.round(target / step) * step : Math.round(angle / step) * step;
+      go(baseAngle - deltaIdx * step);
     };
 
     const schedule = () => {
       window.clearTimeout(timer);
-      if (still || !interval || !visible || hovered || focused || drag) return;
+      window.clearTimeout(resumeTimer);
+      if (still || !visible || hovered || focused || drag || snapping) return;
+      if (canDrift) {
+        resumeTimer = window.setTimeout(() => {
+          if (!visible || hovered || focused || drag || snapping) return;
+          wake();
+        }, 900);
+        return;
+      }
+      if (!interval) return;
       timer = window.setTimeout(
         () => go(Math.round(target / step) * step - step),
         interval * 1000,
@@ -285,7 +335,10 @@ export function CylinderCarousel({
         lastX: e.clientX,
       };
       velocity = 0;
+      snapping = false;
+      driftFactor = 0;
       window.clearTimeout(timer);
+      window.clearTimeout(resumeTimer);
     };
 
     const move = (e: PointerEvent) => {
@@ -349,7 +402,9 @@ export function CylinderCarousel({
     const enter = (e: PointerEvent) => {
       if (e.pointerType !== 'mouse') return;
       hovered = true;
+      driftFactor = 0;
       window.clearTimeout(timer);
+      window.clearTimeout(resumeTimer);
     };
 
     const leave = () => {
@@ -359,7 +414,11 @@ export function CylinderCarousel({
 
     const focusIn = () => {
       focused = el.matches(':focus-visible');
-      if (focused) window.clearTimeout(timer);
+      if (focused) {
+        driftFactor = 0;
+        window.clearTimeout(timer);
+        window.clearTimeout(resumeTimer);
+      }
     };
 
     const focusOut = () => {
@@ -384,6 +443,7 @@ export function CylinderCarousel({
         schedule();
       } else {
         window.clearTimeout(timer);
+        window.clearTimeout(resumeTimer);
       }
     });
     io.observe(el);
@@ -393,6 +453,7 @@ export function CylinderCarousel({
       goToIndexRef.current = null;
       cancelAnimationFrame(raf);
       window.clearTimeout(timer);
+      window.clearTimeout(resumeTimer);
       io.disconnect();
       el.removeEventListener('pointerdown', down);
       el.removeEventListener('pointermove', move);
@@ -404,7 +465,7 @@ export function CylinderCarousel({
       el.removeEventListener('focusin', focusIn);
       el.removeEventListener('focusout', focusOut);
     };
-  }, [box.w, box.h, radius, step, n, baseCount, tilt, lift, interval]);
+  }, [box.w, box.h, radius, step, n, baseCount, tilt, lift, interval, autoRotateSpeed]);
 
   if (baseCount === 0) return null;
 
@@ -464,8 +525,8 @@ export function CylinderCarousel({
         role="region"
         aria-roledescription="carousel"
         aria-label="Project showcase carousel. Drag, click a side card, or use the left and right arrow keys to turn."
-        style={{ perspective: camera, perspectiveOrigin: '50% 42%' }}
-        className="group/cyl relative grid min-h-0 flex-1 cursor-grab touch-pan-y place-items-center overflow-x-clip pb-6 outline-none select-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-inset data-[dragging]:cursor-grabbing"
+        style={{ perspective: camera, perspectiveOrigin: '50% 34%' }}
+        className="group/cyl relative grid min-h-0 flex-1 cursor-grab touch-pan-y place-items-center overflow-x-clip pb-8 outline-none select-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-inset data-[dragging]:cursor-grabbing"
       >
         <div
           ref={ring}
@@ -478,19 +539,20 @@ export function CylinderCarousel({
           className="relative"
         >
           {drumItems.map((it, i) => {
-            const isFront = it.realIndex === currentReal;
+            const isFrontFace = i === activeFace;
             const failed = failedSrcs[it.src];
             return (
               <figure
                 key={`${it.src}-${i}`}
                 data-face={i}
                 data-testid={`cylinder-face-${i}`}
-                aria-hidden={!isFront}
+                aria-hidden={!isFrontFace}
                 style={{
                   transform: `rotateY(${i * step}deg) translateZ(${radius}px)`,
                   backgroundColor: it.fallbackTone ?? '#4A121C',
+                  backfaceVisibility: 'visible',
                 }}
-                className="group/card absolute inset-0 m-0 overflow-hidden rounded-[14px] ring-1 ring-inset ring-[#FAF5EC]/24 shadow-[0_30px_60px_-28px_rgba(44,10,17,0.55)] [backface-visibility:hidden]"
+                className="group/card absolute inset-0 m-0 overflow-hidden rounded-[14px] ring-1 ring-inset ring-[#FAF5EC]/28 shadow-[0_28px_54px_-26px_rgba(44,10,17,0.48)]"
               >
                 {failed ? (
                   <div
@@ -519,11 +581,17 @@ export function CylinderCarousel({
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-0 bg-[#2C0A11] opacity-0"
                 />
-                {/* Soft bottom vignette + discreet inspect badge on the active front card */}
-                {isFront && onSelect && (
+                {/* Soft warm cream atmospheric veil on background-arc cards */}
+                <span
+                  data-haze
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 bg-[#FAF5EC] opacity-0"
+                />
+                {/* Discreet inspect badge strictly on the single active front face */}
+                {isFrontFace && onSelect && (
                   <span
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-end bg-gradient-to-t from-[#2C0A11]/55 via-[#2C0A11]/15 to-transparent p-3 opacity-85 transition-opacity duration-300 group-hover/cyl:opacity-100"
+                    className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-end bg-gradient-to-t from-[#2C0A11]/55 via-[#2C0A11]/15 to-transparent p-3 opacity-90 transition-opacity duration-300 group-hover/cyl:opacity-100"
                   >
                     <span className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#FAF5EC]/45 bg-[#2C0A11]/55 text-[#FAF5EC] backdrop-blur-md">
                       <ArrowUpRight className="h-4 w-4" />

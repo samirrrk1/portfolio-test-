@@ -395,13 +395,14 @@ export function WorkShowcase({ projects, onSelectProject }: WorkShowcaseProps) {
                     const target = filtered[index];
                     if (target) onSelectProject(target);
                   }}
-                  size={1.08}
+                  size={1.06}
                   aspect={0.78}
-                  gap={22}
-                  interval={4.5}
-                  tilt={-6}
+                  gap={24}
+                  interval={0}
+                  autoRotateSpeed={7.5}
+                  tilt={-14}
                   showCaption={false}
-                  className="h-[350px] sm:h-[400px] md:max-lg:h-[380px] lg:h-[480px] w-full"
+                  className="h-[360px] sm:h-[410px] md:max-lg:h-[390px] lg:h-[492px] w-full"
                 />
               </div>
             </div>
